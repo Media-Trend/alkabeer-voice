@@ -1,0 +1,1 @@
+{"functions": {"api/tts.js": {"maxDuration": 60, "memory": 1024, "includeFiles": "node_modules/ffmpeg-static/**"}, "api/vid.js": {"maxDuration": 60, "memory": 1024, "includeFiles": "node_modules/ffmpeg-static/**"}, "api/ctx.js": {"maxDuration": 40, "memory": 512}}}

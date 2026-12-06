@@ -44,11 +44,11 @@ module.exports = async (req, res) => {
     if (!dur) { res.status(422).send("no-duration"); return; }
     if (dur > MAX_SEC) { res.status(413).send("too-long " + Math.round(dur)); return; }
     const hasAudio = /Stream #.*Audio/.test(info.err);
-    const n = Math.max(4, Math.min(8, Math.ceil(dur / 4)));
+    const n = Math.max(6, Math.min(10, Math.ceil(dur / 3.5)));
     const frames = [];
     for (let k = 0; k < n; k++) {
       const t = (dur * (k + 0.5) / n).toFixed(2);
-      const r = await run(["-loglevel", "error", "-ss", t, "-i", f, "-frames:v", "1", "-vf", "scale='min(640,iw)':-2", "-q:v", "5", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"]);
+      const r = await run(["-loglevel", "error", "-ss", t, "-i", f, "-frames:v", "1", "-vf", "scale='min(720,iw)':-2", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"]);
       if (r.code === 0 && r.out.length > 500) frames.push({ t: +t, b64: r.out.toString("base64") });
     }
     let audio = null;
@@ -62,3 +62,4 @@ module.exports = async (req, res) => {
     res.status(500).send("err " + String(e).slice(0, 200));
   } finally { try { fs.unlinkSync(f); } catch (e) {} }
 };
+

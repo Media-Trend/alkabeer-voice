@@ -77,7 +77,7 @@ function stripCloser(t) {
   const r = t.replace(/[\s]*[^.!؟?\n]*(?:حاجة تانية|أي حاجة تحب|اي حاجة تحب|نتكلم فيها|حاجه تانيه|تحب أساعدك|تحب اساعدك|تحب تسأل|تحب تقوله|تحب تقولها|أي استفسار|اي استفسار)[^.!؟?\n]*[.!؟?]?\s*$/, "").trim();
   return r.length >= 15 ? r : t;
 }
-const VIDLONG = "\n\nهذا طلب تحليل فيديو، وده استثناء من قاعدة الاختصار: الرد هنا يطول (من ٢٠٠ لـ ٣٥٠ كلمة). اكتب بالترتيب ده: أولاً \"لقطة بلقطة\": كل لقطة بترتيبها مع الثانية وإيه اللي بيحصل فيها (المكان والألوان والعناصر والتغيير عن اللي قبلها والشعار أو أي كتابة ظاهرة). ثانياً \"الصوت\": لخّص بأمانة اللي اتقال في الكلام المسموع، ولو آية قرآنية أو نص ديني اذكره من غير تحريف ومن غير ما تضيف عليه. ثالثاً \"الفكرة والأسلوب\": الرسالة اللي الفيديو عايز يوصلها والربط بين الصورة والكلام وإيقاع المونتاج. ممنوع تخترع أي تفصيلة مش موجودة في الوصف والكلام المسموع، ولو في لقطة مش واضحة قول كده. من غير ماركداون ولا نجوم.";
+const VIDLONG = "\n\nتحليل الفيديو: ده استثناء من قاعدة الاختصار، والرد هنا يطول (من ٢٥٠ لـ ٤٠٠ كلمة). اتكلم بلهجتك الصعيدية العامية زي كلامك العادي مع الناس، مش بالفصحى: «مفيش حد ظاهر»، «الشمس شغالة»، «المكان هادي». ممنوع الفصحى الرسمية زي «لا أشخاص ظاهرين» و«يبدو أن». اكتب تلات أقسام بالترتيب ده وبس:\nأولاً «لقطة بلقطة»: غطّي كل اللقطات اللي في الوصف من أولها لآخرها وما تسيبش ولا لقطة، وكل لقطة في سطر لوحدها، وأول السطر الثانية اللي اللقطة بتبدأ عندها (زي: ثانية ٢:). في كل لقطة اوصف اللي ظاهر فعلاً: الشخص (مين ظاهر، هدومه ولونها، وقفته أو جلسته، بيعمل إيه)، والمكان والخلفية، والإضاءة والوقت، وأي كتابة أو شعار أو اسم مستخدم أو علامة مائية ظاهرة على الشاشة، وانقل الكتابة زي ما هي بالحرف. ولو اللقطة مش واضحة قول إنها مش واضحة.\nثانياً «الصوت»: الصوت عبارة عن إيه (كلام، موسيقى، مؤثرات، أو هدوء)، وفيه كلام مسموع ولا لأ، والكلام عن إيه باختصار، والإحساس اللي الصوت بيديه، وأي محتوى ديني أو آية أو اقتباس ظاهر انقله زي ما هو من غير زيادة ولا نقصان. ولو مفيش كلام مفهوم قول كده وما تخترعش كلام.\nثالثاً «الفكرة والأسلوب»: الفيديو عايز يقول إيه، والتكرار والإيقاع في الصورة، والإحساس اللي الفيديو بيسيبه في الآخر.\nقواعد صارمة: ممنوع تخترع أي تفصيلة مش في الوصف ولا في الكلام المسموع، وممنوع تخمّن أسماء ولا أماكن ولا أرقام ولا تواريخ ولا نيات. من غير ماركداون ولا نجوم ولا عناوين عريضة.";
 function akNorm(t){
   return String(t||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[؟?!.,،:؛"'()]/g," ").replace(/\s+/g," ").trim().toLowerCase();
 }
@@ -266,7 +266,7 @@ async function converse(env, from, text, long) {
       if (!reply || (BAD.test(reply) && JOKEY.test(reply))) reply = SAFE_REPLY;
     }
   }
-  reply = stripCloser(reply);
+  if (!long) reply = stripCloser(reply);
   const nh = [...hist, { role: "user", content: text.slice(0, 600) }, { role: "assistant", content: reply.slice(0, 800) }].slice(-MAX_HIST);
   await kput(env, "h:" + from, nh);
   return { reply, text };
@@ -435,9 +435,10 @@ async function describeImage(env, m) {
 
 
 const VID_URL = "https://alkabeer-voice.vercel.app/api/vid";
+const FRAMEQ = "Describe this single video frame in 4 to 6 factual English sentences, in this order: (1) the person or people: how many, apparent age and gender if visible, clothes and their colors, posture and what they are doing; (2) the setting and background: place type, objects, street or room details; (3) the lighting and time of day, and the dominant colors; (4) any on-screen text, logo, watermark or username, transcribed exactly as it appears, including Arabic. Report only what is visible. Do not guess names, places, brands or intentions. Say 'unclear' when something cannot be seen. Start immediately with the description itself: no preamble, no headings, no sentence numbering.";
 async function visionB64(env, b64, q) {
   try {
-    const o = await env.AI.run("@cf/meta/llama-4-scout-17b-16e-instruct", { messages: [{ role: "user", content: [{ type: "text", text: q }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + b64 } }] }], max_tokens: 260 });
+    const o = await env.AI.run("@cf/meta/llama-4-scout-17b-16e-instruct", { messages: [{ role: "user", content: [{ type: "text", text: q }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + b64 } }] }], max_tokens: 420 });
     const t = o && (o.response || (o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content));
     return t && String(t).trim() ? String(t).trim() : null;
   } catch (e) { return null; }
@@ -451,8 +452,7 @@ async function describeVideo(env, m) {
     const r = await fetch(VID_URL, { method: "POST", headers: { "Authorization": "Bearer " + VOICE_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ url: meta.url, wa: env.WA_TOKEN }) });
     if (!r.ok) return { err: "svc:" + r.status + " " + (await r.text()).slice(0, 40) };
     const j = await r.json();
-    const q = "Describe this video frame in 2 to 3 factual English sentences: the setting, the main objects, colors, lighting, any people or actions, any logo or visible text, and what looks different from a typical opening shot. Do not guess.";
-    const ds = await Promise.all((j.frames || []).map(f => visionB64(env, f.b64, q)));
+    const ds = await Promise.all((j.frames || []).map(f => visionB64(env, f.b64, FRAMEQ)));
     let tr = null;
     if (j.audio) {
       try {
@@ -466,6 +466,12 @@ async function describeVideo(env, m) {
     if (!lines.length && !tr) return { err: "nothing" };
     return { dur: Math.round(j.duration), lines, tr };
   } catch (e) { return { err: "ex:" + String(e).slice(0, 80) }; }
+}
+function videoPrompt(dur, lines, tr, cap) {
+  return "[المستخدم بعت فيديو مدته حوالي " + dur + " ثانية. ده اللي شفته فعلاً من لقطات متتابعة منه (بالإنجليزي، ما تضيفش عليه حاجة من عندك):\n" + lines.join("\n")
+    + (tr ? "\nالكلام المسموع في الفيديو: " + String(tr).slice(0, 1200) : "\nمفيش كلام مسموع واضح في الفيديو.")
+    + "]\nالوصف ده فيه " + lines.length + " لقطة. لازم تكتب في قسم لقطة بلقطة " + lines.length + " لقطة بالظبط، كل لقطة في سطر بثانيتها، من غير ما تسيب ولا لقطة، وبعدين قسم الصوت، وبعدين قسم الفكرة والأسلوب. الرد كله من ٢٥٠ لـ ٤٠٠ كلمة، وما تخترعش أي تفصيلة مش في الوصف ولا في الكلام المسموع."
+    + (cap ? "\nتعليقه على الفيديو: " + cap : "");
 }
 async function transcribe(env, m) {
   if (!env.AI) return { err: "no-ai" };
@@ -517,7 +523,7 @@ async function handle(env, payload) {
         console.log(JSON.stringify({ ev: "video", ok: !d.err, err: d.err || null, frames: d.lines ? d.lines.length : 0, speech: !!(d && d.tr) }));
         if (d.err === "too-big") { await send(env, m.from, "الفيديو كبير عليا يا كبير. ابعته أقصر من كده أو قولي فيه إيه."); continue; }
         if (d.err) { await send(env, m.from, "الفيديو وصلني بس معرفتش أشوفه كويس. ابعته تاني أو قولي فيه إيه."); continue; }
-        text = "[المستخدم بعت فيديو مدته حوالي " + d.dur + " ثانية. ده اللي شفته فعلاً من لقطات متتابعة منه (بالإنجليزي، ما تضيفش عليه حاجة من عندك):\n" + d.lines.join("\n") + (d.tr ? "\nالكلام المسموع في الفيديو: " + d.tr.slice(0, 1200) : "\nمفيش كلام مسموع واضح في الفيديو.") + "]\nلخّص للمستخدم محتوى الفيديو كله بالعربي الصعيدي في كام جملة، بترتيب اللي حصل، من غير ما تخترع تفاصيل مش في الوصف." + (cap ? "\nتعليقه على الفيديو: " + cap : "");
+        text = videoPrompt(d.dur, d.lines, d.tr, cap);
       } else if (m.type === "audio" && m.audio) {
         const tr = await transcribe(env, m);
         console.log(JSON.stringify({ ev: "voice", ok: !!tr.text, model: tr.model || null, err: tr.err || null, chars: tr.text ? tr.text.length : 0 }));
@@ -557,6 +563,18 @@ export default {
       return new Response("AlKabeer WhatsApp bot", { status: url.searchParams.get("hub.mode") ? 403 : 200 });
     }
     if (req.method === "POST") {
+      if (url.pathname === "/dbgvid" && req.method === "POST" && url.searchParams.get("k") === VOICE_TOKEN) {
+        let j = null; try { j = await req.json(); } catch (e) { j = null; }
+        j = j || {};
+        const ds = await Promise.all((j.frames || []).map(f => visionB64(env, f.b64, FRAMEQ)));
+        const lines = [];
+        (j.frames || []).forEach((f, i) => { if (ds[i]) lines.push("ثانية " + Math.round(f.t) + ": " + ds[i]); });
+        let tr = null;
+        if (j.audio) { try { const o = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: j.audio }); if (o && o.text) tr = String(o.text).trim(); } catch (e) {} }
+        const r = await converse(env, "dbg-vid", videoPrompt(Math.round(j.duration || 0), lines, tr, ""), true);
+        await env.MEM.delete("h:dbg-vid"); await env.MEM.delete("p:dbg-vid"); await env.MEM.delete("f:dbg-vid");
+        return new Response(JSON.stringify({ lines, tr, reply: typeof r === "string" ? r : r.reply }), { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
+      }
       let payload = null;
       try { payload = await req.json(); } catch (e) {}
       if (payload) ctx.waitUntil(handle(env, payload).catch(() => {}));
@@ -565,3 +583,4 @@ export default {
     return new Response("method not allowed", { status: 405 });
   },
 };
+
